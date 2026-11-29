@@ -40,3 +40,22 @@ april does not. To make a header that looks like the one in
 tryapl.org you could change it to '(:gnu) .
 
 #  LocalWords:  apl jpt
+
+* TinyAPL
+
+The mode also handles [[https://github.com/RubenVerg/tinyapl][TinyAPL]]. The variable jpt-apl-dialect selects the
+glyph set: ~april~, ~tinyapl~ or nil (default) which picks ~tinyapl~ for
+buffers visiting a =*.tinyapl= file and ~april~ otherwise. In the tinyapl
+dialect glyphs TinyAPL lacks (⌽ ⍀ ⌺ ⌶ ◊ ○) are hidden, shared glyphs get
+TinyAPL help text, and the TinyAPL glyphs are added. ~M-x jpt-apl-tinyapl-setup~
+(or calling it from your init file) enables the mode in =*.tinyapl= files.
+
+New cords (two keys and tab), as in the source ~jpt-apl-tinyapl-spec~:
+⟨ =<[= ⟩ =]>= ⦅ =(|= ⦆ =|)= ⦃ ={{= ⦄ =}}= ⦋ =[(= ⦌ =])= ⟃ =/*= ⟄ =*/= ‿ =__= · =,,=
+■ =##= ⍰ =?_= ⍠ =[:= ⍘ ='_= ᴊ =jj= ∞ =88= ⏨ =EE= ⋄ =<>= ↩ =<~= ↚ =<:= ⇇ =:== ⊏ =c(= ⊐ =c)=
+∆ =dd= ⍙ =d_= ɛ =e-= ∻ =:~= √ =rt= ⸠ =.l= ⊕ =O+= ⊗ =Ox= ⍮ =;,= ⊇ =)_= ⊲ =<|= ⊳ =|>=
+⊴ =<_= ⊵ =>_= ⇂ =_v= ↾ =_^= ∡ =/_= ℜ =Re= ℑ =Im= § =ss= ϼ =rr= ↗ =^/= ⋵ =e|= ⋷ =e/=
+⧺ =++= ⵧ =-_= … =..= ߹ =kv= ‥ =,.= ⫇ =gg= ⍎ =ex= ⍕ =fm= ↟ =^:= ↡ =v:= ᐵ =:<= ᑈ =:>=
+ᑣ =bx= ᑒ =cn= ◡ =u_= ◠ =n_= ⊞ =[+= ⫤ =|== ⌓ =s_= ⑴ =1)= ⤺ =~<= ∵ =b:= ᓗ =c<= ᓚ =c>=
+⍛ =o,= ⊸ =-o= ⟜ =o-= ⸚ =~-= ⇾ ==>= ⇽ ==<= ⁖ =:.= ⍢ =o_= ∙ =o.= ⫣ =|<= ⊩ =>|=
+« =<<= » =>>= ≈ =~~= ⬚ =fl=

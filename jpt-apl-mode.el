@@ -25,6 +25,9 @@
 
 ;;; Commentary:
 
+;; It also supports TinyAPL (https://github.com/RubenVerg/tinyapl); see
+;; `jpt-apl-dialect' and `jpt-apl-tinyapl-setup'.
+;;
 ;; This code gives a APL interface to Emacs for april - a common lisp embedded APL language
 ;; See: https://github.com/phantomics/april
 ;; The interface inspired by https://tryapl.org as I was not that happy with the gnu-apl-mode
@@ -51,13 +54,14 @@
 
 (require 'cl-lib)
 (require 'subr-x)
-(require 'anaphora)
 
 (defvar-local jpt-apl-exclude-plist
     (list
      :ascii  '(?+ ?- ?! ?\? ?= ?~ ?| ?/ ?\\ ?, ?. ?@ ?&)
      :dyalog '(?⍞ ?⌶ ?&)
-     :gnu    '(?⍹ ?⍶)))
+     :gnu    '(?⍹ ?⍶)
+     ;; april/Dyalog glyphs that TinyAPL does not have
+     :tinyapl-unused '(?○ ?⍀ ?⌽ ?⌺ ?⌶ ?◊)))
 
 (make-variable-buffer-local
  (defvar jpt-apl-data
@@ -89,6 +93,74 @@
      (?¯ "negative" ?- ?-) (?⍬ "empty numeric vector" ?0 ?~))))
 
 ;;
+;; TinyAPL
+;; See: https://github.com/RubenVerg/tinyapl (glyphs: src/TinyAPL/Glyphs.hs)
+;;
+;; Each spec is (CHAR HELP CORD).  CORD is a two character string, typed
+;; followed by <tab>.  Specs whose CHAR is already in `jpt-apl-data' replace
+;; that entry (TinyAPL meaning differs); the others are appended.  Cords only
+;; have to be unique within one dialect.
+;;
+
+(defconst jpt-apl-tinyapl-spec
+  '(;; syntax
+    (?⟨ "vector start" "<[") (?⟩ "vector end" "]>")
+    (?⦅ "train start" "(|") (?⦆ "train end" "|)")
+    (?⦃ "struct start" "{{") (?⦄ "struct end" "}}")
+    (?⊏ "wrap" "c(") (?⊐ "unwrap" "c)")
+    (?⦋ "extra arguments start" "[(") (?⦌ "extra arguments end" "])")
+    (?⟃ "inline comment start" "/*") (?⟄ "inline comment end" "*/")
+    (?‿ "tie" "__") (?· "nothing" ",,") (?■ "exit" "##")
+    (?⍰ "ternary start" "?_") (?⍠ "ternary end" "[:")
+    (?⍘ "string escape" "'_") (?ᴊ "imaginary" "jj") (?∞ "infinity" "88")
+    (?⏨ "exponent" "EE") (?⋄ "statement separator" "<>")
+    (?↩ "modify assign" "<~") (?↚ "private assign" "<:") (?⇇ "constant assign" ":=")
+    (?∆ "delta" "dd") (?⍙ "delta bar" "d_") (?ɛ "epsilon" "e-") (?∻ "cilde, empty character vector" ":~")
+    ;; functions
+    (?√ "square root/root" "rt") (?⸠ "round" ".l") (?⊕ "cartesian/complex from cartesian" "O+")
+    (?⊗ "polar/complex from polar" "Ox") (?⍮ "pair/pair" ";,")
+    (?⊖ "reverse/rotate" "O-") (?⌿ "replicate" "/-") (?⍪ "catenate" ",-")
+    (?⊇ "last/select" ")_") (?⊲ "precedes" "<|") (?⊳ "succeeds" "|>")
+    (?⊴ "precedes or identical" "<_") (?⊵ "succeeds or identical" ">_")
+    (?⇂ "minimal" "_v") (?↾ "maximal" "_^")
+    (?∡ "phase" "/_") (?ℜ "real" "Re") (?ℑ "imaginary part" "Im")
+    (?§ "symmetric difference" "ss") (?ϼ "rank" "rr") (?↗ "raise" "^/")
+    (?⋵ "histogram" "e|") (?⋷ "mask" "e/") (?⧺ "increment" "++") (?ⵧ "decrement" "-_")
+    (?… "range" "..") (?߹ "keys and values" "kv") (?‥ "inverted table" ",.")
+    (?⫇ "group" "gg") (?⍎ "execute" "ex") (?⍕ "format" "fm")
+    ;; adverbs
+    (?⍨ "selfie/swap" "~:") (?↟ "on prefixes" "^:") (?↡ "on suffixes" "v:")
+    (?ᐵ "each left" ":<") (?ᑈ "each right" ":>") (?ᑣ "boxed" "bx") (?ᑒ "on contents" "cn")
+    (?◡ "on cells" "u_") (?◠ "on scalars" "n_") (?⊞ "table" "[+") (?⫤ "identity" "|=")
+    (?⌓ "on simple scalars" "s_") (?⑴ "origin one" "1)") (?⤺ "backward" "~<")
+    (?∵ "bitwise" "b:") (?ᓗ "cells left" "c<") (?ᓚ "cells right" "c>")
+    ;; conjunctions
+    (?∘ "after" "oo") (?⍥ "over" "O:") (?⍛ "before" "o,") (?⊸ "left hook" "-o")
+    (?⟜ "right hook" "o-") (?⸚ "mirror" "~-") (?⇾ "left fork" "=>") (?⇽ "right fork" "=<")
+    (?⁖ "valences" ":.") (?⍢ "under" "o_") (?∙ "inner product" "o.") (?⫣ "lev" "|<")
+    (?⊩ "dex" ">|") (?« "fork A" "<<") (?» "fork B" ">>") (?≈ "approximate" "~~")
+    (?⬚ "fill" "fl"))
+  "TinyAPL glyph specs: (CHAR HELP CORD).  See `jpt-apl-tinyapl-data'.")
+
+(defconst jpt-apl-tinyapl-data
+  (mapcar (lambda (spec)
+            (cl-destructuring-bind (code help cord) spec
+              (list code help (aref cord 0) (aref cord 1))))
+          jpt-apl-tinyapl-spec)
+  "TinyAPL additions and overrides in the format of `jpt-apl-data'.")
+
+(defun jpt-apl-dialect-data (dialect base)
+  "Return the glyph data of DIALECT (`april' or `tinyapl') built from BASE."
+  (if (not (eq dialect 'tinyapl))
+      base
+    (let ((over jpt-apl-tinyapl-data) result)
+      (dolist (entry base)
+        (let ((new (assq (car entry) over)))
+          (push (or new entry) result)
+          (when new (setq over (remq new over)))))
+      (append (nreverse result) over))))
+
+;;
 ;; Custom
 ;;
 
@@ -106,8 +178,19 @@
   "Determines which apl characters are displayed in the header.
 The default is to exclude ASCII characters and those that are used
 by Dyalog but not april.
-Nil allows all APL characters. Options: :ascii :dyalog :gnu"
+Nil allows all APL characters. Options: :ascii :dyalog :gnu
+In the tinyapl dialect :dyalog and :gnu are ignored (TinyAPL uses those
+glyphs) and :tinyapl-unused is always applied."
   :type '(repeat symbol))
+
+(defcustom jpt-apl-dialect nil
+  "Which APL dialect the cords and the header use.
+One of the symbols `april' or `tinyapl'.  Nil means detect it: a buffer
+visiting a *.tinyapl file, or whose major mode name contains \"tinyapl\",
+uses tinyapl, everything else april."
+  :type '(choice (const :tag "Detect" nil)
+                 (const april) (const tinyapl))
+  :safe #'symbolp)
 
 (defcustom jpt-apl-mode-global nil
   "non-nil means the apl header and key cords are available in all Emacs buffers.
@@ -226,15 +309,40 @@ If they are not a cord, do what TAB normally does."
     ))
 
 (defun jpt-apl-filter-data (data exclude-filter exclude-plist)
-  (aif (jpt-apl-merge-entries exclude-filter exclude-plist)
+  (if-let* ((it (jpt-apl-merge-entries exclude-filter exclude-plist)))
       (cl-remove-if (lambda (elt) (member (car elt) it)) data)
     data))
 
+(defun jpt-apl-current-dialect ()
+  "Return the dialect for this buffer: `april' or `tinyapl'."
+  (cond (jpt-apl-dialect)
+        ((or (and buffer-file-name (string-match-p "\\.tinyapl\\'" buffer-file-name))
+             (string-match-p "tinyapl" (symbol-name major-mode)))
+         'tinyapl)
+        (t 'april)))
+
 (defun jpt-apl-init ()
-  (setq-local jpt-apl-used-data (jpt-apl-filter-data jpt-apl-data jpt-apl-exclude jpt-apl-exclude-plist))
-  (unless jpt-apl-cord-map
+  (let* ((dialect (jpt-apl-current-dialect))
+         (exclude (if (eq dialect 'tinyapl)
+                      (append '(:tinyapl-unused) (remq :gnu (remq :dyalog jpt-apl-exclude)))
+                    jpt-apl-exclude)))
+    (setq-local jpt-apl-used-data
+                (jpt-apl-filter-data (jpt-apl-dialect-data dialect jpt-apl-data)
+                                     exclude jpt-apl-exclude-plist))
+    ;; Rebuild: the map depends on the dialect, so never reuse an old one.
+    (setq-local jpt-apl-cord-map nil)
     (jpt-apl-make-cord-map jpt-apl-used-data))
   (jpt-apl-maybe-header))
+
+;;;###autoload
+(defun jpt-apl-tinyapl-setup ()
+  "Turn on `jpt-apl-mode' automatically when visiting *.tinyapl files."
+  (interactive)
+  (add-hook 'find-file-hook
+            (lambda ()
+              (when (and buffer-file-name
+                         (string-match-p "\\.tinyapl\\'" buffer-file-name))
+                (jpt-apl-mode 1)))))
 
 ;;;###autoload
 (define-minor-mode jpt-apl-mode
