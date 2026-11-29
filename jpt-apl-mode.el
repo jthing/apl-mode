@@ -1,4 +1,4 @@
-;;; jpt-apl-mode.el --- APL minor mode -*- lexical-binding: t; no-byte-compile: nil  ;;-
+;;; jpt-apl-mode.el --- APL minor mode -*- lexical-binding: t; -*-
 
 ;; Copyright © 2023- Pandora Norge
 ;; Author: John Thingstad
@@ -49,6 +49,8 @@
 
 ;; Data used for entering APL unicode chacters and making the toolbar.
 
+(require 'cl-lib)
+(require 'subr-x)
 (require 'anaphora)
 
 (defvar-local jpt-apl-exclude-plist
@@ -62,12 +64,12 @@
    '((?← "assign" ?< ?-) (?→ "branch" ?- ?>)
      (?+ "conjugate/plus") (?- "negate/minus")
      (?× "direction/times" ?x ?x) (?÷ "reciprocal/divide" ?: ?-)
-     (?⍟ "ln/log" ?* ?o) (?! "factorial/binominal") (?\? "roll/deal")
+     (?⍟ "ln/log" ?* ?o) (?! "factorial/binomial") (?\? "roll/deal")
      (?⌹ "matrix inverse/matrix divide" ?\[ ?-) (?○ "pi times/circular" ?O ?O)
-     (?| "magnitude/reidue") (?⌈ "ceiling/maximum" ?7 ?7) (?⌊ "floor/minimum" ?l ?l) (?⊥ "decode" ?| ?_)
+     (?| "magnitude/residue") (?⌈ "ceiling/maximum" ?7 ?7) (?⌊ "floor/minimum" ?l ?l) (?⊥ "decode" ?| ?_)
      (?⊤ "encode" ?T ?T) (?⊣ "same/left" ?- ?|) (?⊢ "same/right" ?| ?-)
      (?= "equal") (?≠ "unique mask/not equal" ?= ?/) (?≤ "less or equal to" ?< ?=) (?≥ "greater or equal to" ?> ?=)
-     (?≡ "depht/match" ?= ?=) (?≢"tally/not match" ?7 ?=)
+     (?≡ "depth/match" ?= ?=) (?≢"tally/not match" ?7 ?=)
      (?∨ "Greatest common divisor/or" ?v ?v) (?∧ "lowest common multiple/and" ?^ ?^) (?⍱ "nand" ?v ?~) (?⍲ "nor" ?^ ?~)
      (?↑ "mix/take" ?^ ?|) (?↓ "split/drop" ?v ?|) (?⊂ "enclose/partial enclose" ?\( ?\() (?⊃ "first/pick" ?\) ?\))
      (?⊆ "nest/partition" ?\( ?_) (?⌷ "index" ?| ?\]) (?⍋ "grade up" ?A ?|) (?⍒ "grade down" ?V ?|)
@@ -75,13 +77,13 @@
      (?∪ "unique/union" ?u ?u) (?∩ "intersection" ?n ?n) (?~ "not/without")
      (?/ "replicate/reduce") (?\\ "expand/scan")
      (?⌿ "replicate first/reduce first" ?/ ?-) (?⍀ "expand first/scan first" ?\\ ?-)
-     (?, "ravel/catinate/laminate") (?⍪ "table/catenate first" ?, ?-) (?⍴ "shape/reshape" ?p ?p) (?⌽ "reverse/rotate" ?O ?|)
+     (?, "ravel/catenate/laminate") (?⍪ "table/catenate first" ?, ?-) (?⍴ "shape/reshape" ?p ?p) (?⌽ "reverse/rotate" ?O ?|)
      (?⊖ "reverse first/rotate first" ?O ?-) (?⍉ "transpose/reorder axis" ?O ?\\)
      (?¨ "each" ?: ?:) (?⍨ "constant/self/swap" ?~ ?:) (?⍣ "repeat" ?* ?:) (?. "outer product (.∘)/inner product")
-     (?∘ ".∘ outer product & ∘ curry/compose" ?o ?o) (?⍤ "rank/atop" ?o ?:) (?ö "over" ?O ?:)
+     (?∘ ".∘ outer product & ∘ curry/compose" ?o ?o) (?⍤ "rank/atop" ?o ?:) (?⍥ "over" ?O ?:)
      (?@ "at") (?⍞ "Character input/output" ?\[ ?\')
-     (?⎕ "systen name " ?\[ ?\]) (?⍠ "variant" ?\[ ?:) (?⌸ "index key/key" ?\[ ?=) (?⌺ "stencil" ?\[ ?<) (?⌶ "I-beam" ?T ?_)
-     (?◊ "statement seperator" ?< ?>) (?⍝ "comment" ?o ?n)
+     (?⎕ "system name" ?\[ ?\]) (?⍠ "variant" ?\[ ?:) (?⌸ "index key/key" ?\[ ?=) (?⌺ "stencil" ?\[ ?<) (?⌶ "I-beam" ?T ?_)
+     (?◊ "statement separator" ?< ?>) (?⍝ "comment" ?o ?n)
      (?⍵ "right argument/right operand" ?w ?w) (?⍹ "values as OP" ?w ?_) (?⍺ "left argument/left operand" ?a ?a) (?⍶ "values as OP" ?a ?_)
      (?∇ "recursion" ?v ?-) (?& "spawn")
      (?¯ "negative" ?- ?-) (?⍬ "empty numeric vector" ?0 ?~))))
@@ -105,7 +107,7 @@
 The default is to exclude ASCII characters and those that are used
 by Dyalog but not april.
 Nil allows all APL characters. Options: :ascii :dyalog :gnu"
-  :type 'list)
+  :type '(repeat symbol))
 
 (defcustom jpt-apl-mode-global nil
   "non-nil means the apl header and key cords are available in all Emacs buffers.
@@ -122,8 +124,8 @@ For beginners it is probaly better to leave it at nil"
 (defvar-local jpt-apl-cord-map nil
   "Stores alist of (keycord . code) maps")
 
-(defvar-local jpt-apl-used-data
-    "jtp-apl-data, but filtered to remove entries spesified by jpt-apl-exclude.")
+(defvar-local jpt-apl-used-data nil
+  "jpt-apl-data, but filtered to remove entries specified by jpt-apl-exclude.")
 
 (defvar-local jpt-apl-insert-header t
   "Used in jpt-apl-maybe-header to toggle apl header bar on and off")
@@ -176,7 +178,7 @@ APL character. The kestroke can always be entered instead of clicking the key."
   (setq-local header-line-format (jpt-apl-make-header)))
 
 (defun jpt-apl-remove-header ()
-  (setq header-line-format nil))
+  (setq-local header-line-format nil))
 
 (defun jpt-apl-maybe-header ()
   "When jpt-apl-use-header is set display header.
@@ -204,18 +206,16 @@ Toggle it on/off in sync with the enable/disable cycle of the mode"
 	  (push `(,cord . ,u) jpt-apl-cord-map))))))
 
 (defun jpt-apl-match-keycord ()
+  "Replace the two characters before point by the APL character of their cord.
+If they are not a cord, do what TAB normally does."
   (interactive)
-  ;; read last two chars before cursor into cord
-  (let ((cord
-	 (save-excursion
-	   (let* ((c2 (char-before))
-		  (c1 (char-before (backward-char))))
-	     (concat (list c1) (list c2))))))
-    ;; if cord is in map
-    (awhen (cdr (assoc cord jpt-apl-cord-map))
-      ;; erase last two chars and replace them with code
-      (delete-char -2)
-      (insert-char it))))
+  (let* ((cord (and (>= (- (point) (line-beginning-position)) 2)
+                    (buffer-substring-no-properties (- (point) 2) (point))))
+         (code (and cord (cdr (assoc cord jpt-apl-cord-map)))))
+    (if code
+        (progn (delete-char -2)
+               (insert-char code))
+      (call-interactively (or (lookup-key global-map (kbd "TAB")) #'indent-for-tab-command)))))
 
 (defun jpt-apl-merge-entries (exclude-filter char-plist)
   (let (result)
@@ -228,7 +228,7 @@ Toggle it on/off in sync with the enable/disable cycle of the mode"
 (defun jpt-apl-filter-data (data exclude-filter exclude-plist)
   (aif (jpt-apl-merge-entries exclude-filter exclude-plist)
       (cl-remove-if (lambda (elt) (member (car elt) it)) data)
-    it))
+    data))
 
 (defun jpt-apl-init ()
   (setq-local jpt-apl-used-data (jpt-apl-filter-data jpt-apl-data jpt-apl-exclude jpt-apl-exclude-plist))
